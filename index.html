@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>咖啡店小程序 · 授权购买与续费</title>
+<style>
+  :root { --ink:#2b1d14; --sub:#7a6a5e; --line:#e8dfd6; --bg:#f7f2ec; --card:#fff; --brand:#6b3e26; --ok:#2e7d4f; --warn:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:520px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .lead { color:var(--sub); margin:0 0 20px; }
+  .tabs { display:flex; gap:6px; background:#ece3da; padding:4px; border-radius:12px; margin-bottom:16px; }
+  .tabs button { flex:1; border:0; background:none; padding:10px 0; border-radius:9px; font:inherit; color:var(--sub); cursor:pointer; }
+  .tabs button.on { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .card { background:var(--card); border-radius:14px; padding:20px; box-shadow:0 1px 3px rgba(60,30,10,.06); }
+  label { display:block; font-size:13px; color:var(--sub); margin:14px 0 6px; }
+  label:first-child { margin-top:0; }
+  input { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fffdfb; }
+  input:focus { outline:2px solid #d9c2ae; border-color:transparent; }
+  .plans { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .plan { border:1.5px solid var(--line); border-radius:12px; padding:14px; cursor:pointer; text-align:left; background:#fffdfb; font:inherit; color:inherit; }
+  .plan.on { border-color:var(--brand); background:#fbf4ee; }
+  .plan b { display:block; font-size:22px; }
+  .plan small { color:var(--sub); }
+  .btn { display:block; width:100%; margin-top:18px; padding:13px; border:0; border-radius:11px; background:var(--brand); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.ghost { background:none; color:var(--brand); border:1px solid var(--line); margin-top:10px; }
+  .hint { font-size:13px; color:var(--sub); margin-top:10px; }
+  .err { color:var(--warn); font-size:14px; margin-top:12px; min-height:1em; }
+  .pay { text-align:center; }
+  .pay img { width:240px; height:240px; display:block; margin:8px auto; }
+  .amount { font-size:28px; font-weight:700; }
+  .code { font:600 22px/1.3 ui-monospace,Menlo,Consolas,monospace; letter-spacing:1px; background:#fbf4ee; border:1px dashed #d9c2ae; border-radius:10px; padding:14px; text-align:center; margin:10px 0; user-select:all; }
+  .ok { color:var(--ok); font-weight:600; font-size:18px; text-align:center; }
+  .kv { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1ebe5; }
+  .kv span:first-child { color:var(--sub); }
+  .steps { padding-left:20px; margin:8px 0 0; color:var(--sub); font-size:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>咖啡店小程序授权</h1>
+  <p class="lead">点单、外卖、会员储值、接单台一套搞定。按月或按年订阅，扫码付款，即时生效。</p>
+
+  <div class="tabs">
+    <button data-tab="trial" class="on">免费试用</button>
+    <button data-tab="buy">购买</button>
+    <button data-tab="renew">续费</button>
+  </div>
+
+  <!-- 试用 -->
+  <section class="card" id="tab-trial">
+    <label>小程序 AppID</label>
+    <input id="t-appid" placeholder="wx 开头的 18 位，在小程序后台「开发管理」里" autocomplete="off">
+    <label>店名</label>
+    <input id="t-shop" maxlength="30" placeholder="例如：街角咖啡">
+    <label>联系方式（微信或手机）</label>
+    <input id="t-contact" maxlength="40">
+    <button class="btn" id="t-go">领取 <span class="trial-days">7</span> 天试用授权码</button>
+    <p class="hint">每个小程序只能领一次试用。试用期满后在「续费」里输入授权码付款即可继续使用，授权码不变。</p>
+    <p class="err" id="t-err"></p>
+  </section>
+
+  <!-- 购买 -->
+  <section class="card" id="tab-buy" hidden>
+    <div class="plans">
+      <button class="plan on" data-plan="month"><small>月付</small><b class="p-month">¥299</b><small>31 天</small></button>
+      <button class="plan" data-plan="year"><small>年付</small><b class="p-year">¥2999</b><small>366 天</small></button>
+    </div>
+    <label>小程序 AppID</label>
+    <input id="b-appid" placeholder="wx 开头的 18 位" autocomplete="off">
+    <label>店名</label>
+    <input id="b-shop" maxlength="30">
+    <label>联系方式（微信或手机）</label>
+    <input id="b-contact" maxlength="40">
+    <button class="btn" id="b-go">去付款</button>
+    <p class="hint">领过试用的小程序，付款后直接续到原授权码上。</p>
+    <p class="err" id="b-err"></p>
+  </section>
+
+  <!-- 续费 -->
+  <section class="card" id="tab-renew" hidden>
+    <label>授权码</label>
+    <input id="r-code" placeholder="HB-XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase">
+    <button class="btn ghost" id="r-check">查询</button>
+    <div id="r-info" hidden>
+      <div style="margin-top:14px">
+        <div class="kv"><span>店名</span><span id="r-shop"></span></div>
+        <div class="kv"><span>小程序</span><span id="r-appid"></span></div>
+        <div class="kv"><span>到期时间</span><span id="r-exp"></span></div>
+      </div>
+      <label style="margin-top:16px">续费方案</label>
+      <div class="plans">
+        <button class="plan on" data-rplan="month"><small>月付</small><b class="p-month">¥299</b><small>+31 天</small></button>
+        <button class="plan" data-rplan="year"><small>年付</small><b class="p-year">¥2999</b><small>+366 天</small></button>
+      </div>
+      <button class="btn" id="r-go">去付款</button>
+      <p class="hint">未到期续费，时间接在原到期日之后，不会浪费。</p>
+    </div>
+    <p class="err" id="r-err"></p>
+  </section>
+
+  <!-- 付款 -->
+  <section class="card pay" id="pay" hidden>
+    <div>请用微信扫码付款</div>
+    <div class="amount" id="pay-amount"></div>
+    <img id="pay-qr" alt="付款二维码">
+    <p class="hint" id="pay-tip">在手机上打开本页时：截图后用微信「扫一扫 → 相册」识别，或用另一台手机扫码。</p>
+    <p class="hint" id="pay-state">等待付款…</p>
+    <button class="btn ghost" id="pay-cancel">返回</button>
+  </section>
+
+  <!-- 完成 -->
+  <section class="card" id="done" hidden>
+    <p class="ok" id="done-title">授权成功</p>
+    <div class="code" id="done-code"></div>
+    <div class="kv"><span>到期时间</span><span id="done-exp"></span></div>
+    <div id="done-steps">
+      <p style="margin:16px 0 4px;font-weight:600">接下来</p>
+      <ol class="steps">
+        <li>请妥善保存授权码，续费时要用。</li>
+        <li>在云开发控制台 → 云函数 <b>api</b> → 环境变量里添加 <b>LICENSE_CODE</b>，值填上面的授权码。</li>
+        <li>保存后约 1 分钟生效；在小程序「店员后台 → 设置 → 授权」里能看到到期时间。</li>
+      </ol>
+    </div>
+    <button class="btn ghost" id="done-copy">复制授权码</button>
+  </section>
+</main>
+
+<script>window.LICENSE_API = "https://cloud1-d3gfm8uzu366dec57.service.tcloudbase.com/pos-api/license";</script>
+<script>
+(function () {
+  var API = window.LICENSE_API || location.pathname.replace(/\/+$/, '') || '/license';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { plan: 'month', rplan: 'month', code: '', timer: 0, prices: { month: 29900, year: 299900 } };
+  var yuan = function (f) { return '¥' + (f / 100).toFixed(f % 100 ? 2 : 0); };
+  var fmt = function (ts) { var d = new Date(ts); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+
+  function call(action, data) {
+    data = data || {}; data.action = action;
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: '网络不通，请稍后再试' }; });
+  }
+  function show(id) {
+    ['tab-trial', 'tab-buy', 'tab-renew', 'pay', 'done'].forEach(function (s) { $(s).hidden = s !== id; });
+    document.querySelector('.tabs').hidden = id === 'pay' || id === 'done';
+  }
+  function busy(btn, on) { btn.disabled = on; }
+
+  // 标签
+  document.querySelectorAll('.tabs button').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      show('tab-' + b.dataset.tab);
+    };
+  });
+  document.querySelectorAll('[data-plan]').forEach(function (b) {
+    b.onclick = function () { state.plan = b.dataset.plan; document.querySelectorAll('[data-plan]').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+  });
+  document.querySelectorAll('[data-rplan]').forEach(function (b) {
+    b.onclick = function () { state.rplan = b.dataset.rplan; document.querySelectorAll('[data-rplan]').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+  });
+
+  // 价格
+  call('config').then(function (r) {
+    if (!r.ok) return;
+    state.prices = r.prices;
+    document.querySelectorAll('.p-month').forEach(function (e) { e.textContent = yuan(r.prices.month); });
+    document.querySelectorAll('.p-year').forEach(function (e) { e.textContent = yuan(r.prices.year); });
+    document.querySelectorAll('.trial-days').forEach(function (e) { e.textContent = r.trialDays; });
+  });
+
+  function done(code, expiresAt, title, isNew) {
+    state.code = code;
+    $('done-title').textContent = title;
+    $('done-code').textContent = code;
+    $('done-exp').textContent = fmt(expiresAt);
+    $('done-steps').hidden = isNew === false;
+    show('done');
+  }
+
+  // 试用
+  $('t-go').onclick = function () {
+    var btn = this; busy(btn, true); $('t-err').textContent = '';
+    call('trial', { appid: $('t-appid').value.trim(), shopName: $('t-shop').value, contact: $('t-contact').value }).then(function (r) {
+      busy(btn, false);
+      if (!r.ok) return ($('t-err').textContent = r.error);
+      done(r.code, r.expiresAt, '试用授权已发放', true);
+    });
+  };
+
+  // 付款
+  function pay(r, back) {
+    $('pay-amount').textContent = yuan(r.amount);
+    $('pay-qr').src = r.qr;
+    $('pay-state').textContent = '等待付款…';
+    show('pay');
+    clearInterval(state.timer);
+    var started = Date.now();
+    state.timer = setInterval(function () {
+      call('query', { outTradeNo: r.outTradeNo }).then(function (q) {
+        if (!q.ok) return;
+        if (q.paid) { clearInterval(state.timer); done(q.code, q.expiresAt, q.isNew ? '购买成功' : '续费成功', q.isNew); }
+        else if (q.expired || Date.now() - started > 30 * 60 * 1000) { clearInterval(state.timer); $('pay-state').textContent = '付款码已过期，请返回重新下单'; }
+      });
+    }, 2000);
+    $('pay-cancel').onclick = function () { clearInterval(state.timer); show(back); };
+  }
+
+  $('b-go').onclick = function () {
+    var btn = this; busy(btn, true); $('b-err').textContent = '';
+    call('buy', { plan: state.plan, appid: $('b-appid').value.trim(), shopName: $('b-shop').value, contact: $('b-contact').value }).then(function (r) {
+      busy(btn, false);
+      if (!r.ok) return ($('b-err').textContent = r.error);
+      pay(r, 'tab-buy');
+    });
+  };
+
+  // 续费
+  $('r-check').onclick = function () {
+    var btn = this; busy(btn, true); $('r-err').textContent = ''; $('r-info').hidden = true;
+    call('info', { code: $('r-code').value }).then(function (r) {
+      busy(btn, false);
+      if (!r.ok) return ($('r-err').textContent = r.error);
+      if (r.status === 'revoked') return ($('r-err').textContent = '该授权已停用，请联系我们');
+      state.code = r.code;
+      $('r-code').value = r.code;
+      $('r-shop').textContent = r.shopName || '—';
+      $('r-appid').textContent = r.appid;
+      $('r-exp').textContent = fmt(r.expiresAt) + (r.expiresAt < Date.now() ? '（已过期）' : '');
+      $('r-info').hidden = false;
+    });
+  };
+  $('r-go').onclick = function () {
+    var btn = this; busy(btn, true); $('r-err').textContent = '';
+    call('buy', { plan: state.rplan, code: state.code }).then(function (r) {
+      busy(btn, false);
+      if (!r.ok) return ($('r-err').textContent = r.error);
+      pay(r, 'tab-renew');
+    });
+  };
+
+  $('done-copy').onclick = function () {
+    var t = state.code;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $('done-copy').textContent = '已复制'; }, function () { window.prompt('长按复制授权码', t); });
+  };
+
+  // 链接里带 ?code= 直接打开续费
+  var m = /[?&]code=([^&]+)/.exec(location.search);
+  if (m) { document.querySelector('[data-tab="renew"]').click(); $('r-code').value = decodeURIComponent(m[1]); $('r-check').click(); }
+})();
+</script>
+</body>
+</html>
