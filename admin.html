@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>授权管理</title>
+<!-- 卖方自用：管理买家的授权码。发布在 GitHub Pages（scripts/publish-license-page.sh），没有管理口令什么也做不了；口令只存在浏览器里。不随源码包发给买家。 -->
+<style>
+  :root { --ink:#2b1d14; --sub:#7a6a5e; --line:#e8dfd6; --bg:#f7f2ec; --card:#fff; --brand:#6b3e26; --ok:#2e7d4f; --warn:#b3261e; --amber:#a35b00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  header { display:flex; align-items:center; gap:16px; margin-bottom:18px; }
+  h1 { font-size:22px; margin:0; flex:1; }
+  .card { background:var(--card); border-radius:14px; padding:18px; box-shadow:0 1px 3px rgba(60,30,10,.06); }
+  .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
+  .stat { background:var(--card); border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(60,30,10,.06); }
+  .stat small { color:var(--sub); display:block; }
+  .stat b { font-size:24px; font-variant-numeric:tabular-nums; }
+  .stat.warn b { color:var(--amber); } .stat.bad b { color:var(--warn); }
+  .tabs { display:flex; gap:4px; background:#efe6dc; padding:4px; border-radius:11px; margin-bottom:14px; width:max-content; }
+  .tabs button { border:0; background:none; padding:8px 18px; border-radius:8px; font:inherit; color:var(--sub); cursor:pointer; }
+  .tabs button.on { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .chips button { border:1px solid var(--line); background:#fffdfb; padding:5px 12px; border-radius:99px; font:inherit; color:var(--sub); cursor:pointer; }
+  .chips button.on { border-color:var(--brand); color:var(--brand); background:#fbf4ee; font-weight:600; }
+  input, select { padding:9px 11px; border:1px solid var(--line); border-radius:9px; font:inherit; background:#fffdfb; color:inherit; }
+  input:focus, select:focus { outline:2px solid #d9c2ae; border-color:#d9c2ae; }
+  .search { flex:1; min-width:220px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-weight:600; color:var(--sub); font-size:12px; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:10px; border-bottom:1px solid #f1ebe4; vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; }
+  .sub { color:var(--sub); font-size:12px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; white-space:nowrap; }
+  .tag.ok { background:#e6f3ea; color:var(--ok); } .tag.warn { background:#fdf0dc; color:var(--amber); }
+  .tag.bad { background:#fbe7e5; color:var(--warn); } .tag.mute { background:#eee8e2; color:var(--sub); }
+  .acts { white-space:nowrap; }
+  .acts button, .btn-s { border:1px solid var(--line); background:#fffdfb; color:var(--brand); padding:4px 9px; border-radius:7px; font:inherit; font-size:12px; cursor:pointer; margin:0 2px 4px 0; }
+  .acts button.danger { color:var(--warn); }
+  .btn { padding:10px 18px; border:0; border-radius:10px; background:var(--brand); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .btn.ghost { background:none; color:var(--brand); border:1px solid var(--line); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .empty { text-align:center; color:var(--sub); padding:40px 0; }
+  .form { display:grid; grid-template-columns:120px 320px; gap:12px 14px; align-items:center; }
+  .form label { color:var(--sub); text-align:right; }
+  .err { color:var(--warn); min-height:1.4em; margin-top:10px; }
+  .code-out { font:600 22px/1.3 ui-monospace,Menlo,monospace; letter-spacing:1px; background:#fbf4ee; border:1px dashed #d9c2ae; border-radius:10px; padding:14px 18px; display:inline-block; margin-top:14px; user-select:all; }
+  .login { max-width:420px; margin:80px auto; }
+  .login input { width:100%; margin:12px 0; }
+  dialog { border:0; border-radius:14px; padding:22px; width:380px; box-shadow:0 10px 40px rgba(40,20,10,.25); }
+  dialog::backdrop { background:rgba(40,25,15,.35); }
+  dialog h3 { margin:0 0 6px; font-size:17px; }
+  dialog p { margin:0 0 12px; color:var(--sub); }
+  dialog input { width:100%; }
+  dialog .row { display:flex; gap:10px; justify-content:flex-end; margin-top:16px; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2b1d14; color:#fff; padding:9px 18px; border-radius:99px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  @media (max-width:760px) {
+    .wrap { padding:16px 12px 40px; }
+    .stats { grid-template-columns:repeat(2,1fr); }
+    .stat b { font-size:20px; }
+    .tabs { width:100%; } .tabs button { flex:1; padding:8px 4px; }
+    table { min-width:860px; }
+    .form { grid-template-columns:1fr; } .form label { text-align:left; } .form input, .form select { width:100%; }
+    dialog { width:calc(100% - 32px); }
+  }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="login" class="card login" hidden>
+    <h1>授权管理</h1>
+    <p class="sub">输入管理口令。第一次输入后，这个浏览器会记住。</p>
+    <input id="keyIn" type="password" placeholder="管理口令" autocomplete="off">
+    <button class="btn" id="keyBtn" style="width:100%">进入</button>
+    <div class="err" id="keyErr"></div>
+  </section>
+
+  <section id="main" hidden>
+    <header>
+      <h1>授权管理</h1>
+      <button class="btn ghost" id="refresh">刷新</button>
+      <button class="btn ghost" id="logout">退出</button>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><small>授权码总数</small><b id="sTotal">–</b></div>
+      <div class="stat"><small>正常使用</small><b id="sActive">–</b></div>
+      <div class="stat warn"><small>7 天内到期</small><b id="sSoon">–</b></div>
+      <div class="stat bad"><small>已过期 / 停用</small><b id="sDead">–</b></div>
+      <div class="stat"><small>累计收款</small><b id="sMoney">–</b></div>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-t="lic" class="on">授权码</button>
+      <button data-t="ord">订单</button>
+      <button data-t="new">手动发码</button>
+      <button data-t="price">价格</button>
+    </div>
+
+    <div id="t-lic" class="card">
+      <div class="bar">
+        <input class="search" id="q" placeholder="搜索授权码、店名、联系方式、AppID">
+        <div class="chips" id="chips">
+          <button data-f="all" class="on">全部</button>
+          <button data-f="active">正常</button>
+          <button data-f="soon">7 天内到期</button>
+          <button data-f="expired">已过期</button>
+          <button data-f="revoked">已停用</button>
+          <button data-f="trial">试用中</button>
+        </div>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>授权码</th><th>店铺</th><th>AppID</th><th>套餐</th><th>到期</th><th>最近联网</th><th class="num">已付</th><th>操作</th></tr></thead>
+        <tbody id="licBody"></tbody>
+      </table></div>
+      <div class="empty" id="licEmpty" hidden>没有符合条件的授权码</div>
+    </div>
+
+    <div id="t-ord" class="card" hidden>
+      <div class="scroll"><table>
+        <thead><tr><th>时间</th><th>订单号</th><th>授权码</th><th>店铺</th><th>套餐</th><th class="num">金额</th><th>状态</th><th>微信交易号</th></tr></thead>
+        <tbody id="ordBody"></tbody>
+      </table></div>
+      <div class="empty" id="ordEmpty" hidden>还没有订单</div>
+    </div>
+
+    <div id="t-new" class="card" hidden>
+      <p class="sub" style="margin-top:0">线下收款（转账、现金）后，直接给买家生成授权码。一个 AppID 只能有一个授权码，已有的请在「授权码」里延期。</p>
+      <div class="form">
+        <label for="nAppid">小程序 AppID</label><input id="nAppid" placeholder="wx 开头，18 位" class="mono">
+        <label for="nShop">店名</label><input id="nShop" maxlength="30">
+        <label for="nContact">联系方式</label><input id="nContact" maxlength="40" placeholder="微信号或手机">
+        <label for="nPlan">套餐</label>
+        <select id="nPlan"><option value="month">月付（31 天）</option><option value="year">年付（366 天）</option><option value="custom">自定义天数</option></select>
+        <label for="nDays">天数</label><input id="nDays" type="number" min="1" max="3660" value="31">
+        <span></span><div><button class="btn" id="nBtn">生成授权码</button></div>
+      </div>
+      <div class="err" id="nErr"></div>
+      <div id="nOut" hidden><div class="code-out" id="nCode"></div> <button class="btn-s" id="nCopy">复制</button></div>
+    </div>
+
+    <div id="t-price" class="card" hidden>
+      <div class="form">
+        <label for="pMonth">月付（元）</label><input id="pMonth" type="number" min="0.01" step="0.01">
+        <label for="pYear">年付（元）</label><input id="pYear" type="number" min="0.01" step="0.01">
+        <span></span><div><button class="btn" id="pBtn">保存价格</button></div>
+      </div>
+      <p class="sub">改完立即生效：购买页面和之后的新订单都按新价格。已经生成、还没付款的订单不受影响。</p>
+      <div class="err" id="pErr"></div>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dTitle"></h3>
+  <p id="dText"></p>
+  <input id="dIn">
+  <div class="err" id="dErr"></div>
+  <div class="row"><button class="btn ghost" id="dNo">取消</button><button class="btn" id="dOk">确定</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var API = 'https://cloud1-d3gfm8uzu366dec57.service.tcloudbase.com/pos-api/license';
+  var PAGE = 'https://s0rcererlee.github.io/coffee-license/';
+  var DAY = 86400000;
+  var $ = function (id) { return document.getElementById(id); };
+  var key = localStorage.getItem('licAdminKey') || '';
+  var lics = [], now = Date.now(), filter = 'all';
+
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var yuan = function (f) { return '¥' + ((f || 0) / 100).toFixed((f || 0) % 100 ? 2 : 0); };
+  var pad = function (n) { return ('0' + n).slice(-2); };
+  var date = function (ts) { if (!ts) return '—'; var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  var time = function (ts) { if (!ts) return '—'; var d = new Date(ts); return date(ts) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  var ago = function (ts) {
+    if (!ts) return '从未';
+    var m = Math.round((now - ts) / 60000);
+    if (m < 60) return m + ' 分钟前';
+    if (m < 1440) return Math.round(m / 60) + ' 小时前';
+    return Math.round(m / 1440) + ' 天前';
+  };
+  var PLAN = { trial: '试用', month: '月付', year: '年付' };
+
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); }, 1800); }
+  function copy(text) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('已复制'); }, function () {
+      var a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast('已复制');
+    });
+  }
+
+  function call(action, data) {
+    var body = Object.assign({ action: action, key: key }, data || {});
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: '服务应答异常（' + r.status + '）' }; }); })
+      .catch(function () { return { ok: false, error: '连不上授权服务，请检查网络' }; })
+      .then(function (r) {
+        if (r && r.error === '管理口令不对') { logout(); $('keyErr').textContent = '管理口令不对'; }
+        return r;
+      });
+  }
+
+  // 弹窗：输入一个值；check 返回错误文字或 ''
+  function ask(o) {
+    return new Promise(function (resolve) {
+      var d = $('dlg');
+      $('dTitle').textContent = o.title; $('dText').textContent = o.text || '';
+      $('dIn').hidden = !o.input; $('dIn').value = o.value || ''; $('dIn').placeholder = o.placeholder || '';
+      $('dIn').type = o.type || 'text'; $('dErr').textContent = '';
+      $('dOk').textContent = o.ok || '确定'; $('dOk').style.background = o.danger ? 'var(--warn)' : '';
+      var done = function (v) { d.close(); $('dOk').onclick = $('dNo').onclick = d.oncancel = null; resolve(v); };
+      $('dOk').onclick = function () {
+        var v = $('dIn').value.trim();
+        var e = o.check ? o.check(v) : '';
+        if (e) { $('dErr').textContent = e; return; }
+        done(o.input ? v : true);
+      };
+      $('dNo').onclick = function () { done(null); };
+      d.oncancel = function () { done(null); };
+      $('dIn').onkeydown = function (ev) { if (ev.key === 'Enter') $('dOk').click(); };
+      d.showModal();
+      if (o.input) setTimeout(function () { $('dIn').focus(); $('dIn').select(); }, 0);
+    });
+  }
+
+  function status(l) {
+    if (l.status === 'revoked') return { k: 'revoked', tag: '<span class="tag mute">已停用</span>' };
+    var left = Math.ceil((l.expiresAt - now) / DAY);
+    if (l.expiresAt <= now) return { k: 'expired', tag: '<span class="tag bad">已过期 ' + Math.floor((now - l.expiresAt) / DAY) + ' 天</span>' };
+    if (left <= 7) return { k: 'soon', tag: '<span class="tag warn">剩 ' + left + ' 天</span>' };
+    return { k: 'active', tag: '<span class="tag ok">剩 ' + left + ' 天</span>' };
+  }
+
+  function renderLics() {
+    var q = $('q').value.trim().toLowerCase();
+    var rows = lics.filter(function (l) {
+      var s = status(l).k;
+      if (filter === 'active' && !(s === 'active' || s === 'soon')) return false;
+      if (filter === 'soon' && s !== 'soon') return false;
+      if (filter === 'expired' && s !== 'expired') return false;
+      if (filter === 'revoked' && s !== 'revoked') return false;
+      if (filter === 'trial' && !(l.plan === 'trial' && (s === 'active' || s === 'soon'))) return false;
+      if (q) return [l._id, l.shopName, l.contact, l.appid].join(' ').toLowerCase().indexOf(q) >= 0;
+      return true;
+    });
+    $('licBody').innerHTML = rows.map(function (l) {
+      var st = status(l);
+      return '<tr>' +
+        '<td><span class="mono">' + esc(l._id) + '</span><br><span class="sub">' + date(l.createdAt) + ' 创建</span></td>' +
+        '<td>' + esc(l.shopName || '—') + '<br><span class="sub">' + esc(l.contact || '') + '</span></td>' +
+        '<td class="mono">' + esc(l.appid) + '</td>' +
+        '<td>' + (PLAN[l.plan] || esc(l.plan)) + '</td>' +
+        '<td>' + date(l.expiresAt) + '<br>' + st.tag + '</td>' +
+        '<td>' + ago(l.lastSeenAt) + (l.lastVersion ? '<br><span class="sub">v' + esc(l.lastVersion) + '</span>' : '') + '</td>' +
+        '<td class="num">' + yuan(l.paidTotal) + '</td>' +
+        '<td class="acts" data-code="' + esc(l._id) + '">' +
+          '<button data-a="extend">延期</button>' +
+          '<button data-a="copy">复制授权码</button>' +
+          '<button data-a="renew">复制续费链接</button><br>' +
+          '<button data-a="rebind">换绑 AppID</button>' +
+          (l.status === 'revoked' ? '<button data-a="restore">恢复</button>' : '<button data-a="revoke" class="danger">停用</button>') +
+        '</td></tr>';
+    }).join('');
+    $('licEmpty').hidden = rows.length > 0;
+  }
+
+  function renderStats() {
+    var c = { active: 0, soon: 0, dead: 0, money: 0 };
+    lics.forEach(function (l) {
+      var s = status(l).k;
+      if (s === 'active') c.active++;
+      else if (s === 'soon') { c.soon++; c.active++; }
+      else c.dead++;
+      c.money += l.paidTotal || 0;
+    });
+    $('sTotal').textContent = lics.length; $('sActive').textContent = c.active;
+    $('sSoon').textContent = c.soon; $('sDead').textContent = c.dead; $('sMoney').textContent = yuan(c.money);
+  }
+
+  function loadLics() {
+    return call('adminList').then(function (r) {
+      if (!r.ok) { if (key) toast(r.error || '读取失败'); return false; }
+      now = r.now || Date.now(); lics = r.list || [];
+      renderStats(); renderLics(); return true;
+    });
+  }
+
+  var ORD_STATE = { pending: '<span class="tag mute">待付款</span>', paid: '<span class="tag ok">已付款</span>', expired: '<span class="tag mute">已超时</span>', failed: '<span class="tag bad">下单失败</span>' };
+  function loadOrders() {
+    return call('adminOrders', { limit: 100 }).then(function (r) {
+      if (!r.ok) { toast(r.error || '读取失败'); return; }
+      $('ordBody').innerHTML = r.list.map(function (o) {
+        return '<tr><td>' + time(o.paidAt || o.createdAt) + '</td>' +
+          '<td class="mono">' + esc(o._id) + '</td>' +
+          '<td class="mono">' + esc(o.code || '新购') + '</td>' +
+          '<td>' + esc(o.shopName || '—') + '</td>' +
+          '<td>' + (PLAN[o.plan] || esc(o.plan)) + (o.isNew ? ' <span class="sub">新购</span>' : '') + '</td>' +
+          '<td class="num">' + yuan(o.amount) + '</td>' +
+          '<td>' + (ORD_STATE[o.state] || esc(o.state)) + (o.errorDetail ? '<br><span class="sub">' + esc(o.errorDetail) + '</span>' : '') + '</td>' +
+          '<td class="mono sub">' + esc(o.transactionId || '') + '</td></tr>';
+      }).join('');
+      $('ordEmpty').hidden = r.list.length > 0;
+    });
+  }
+
+  function loadPrices() {
+    return call('config').then(function (r) {
+      if (!r.ok) return;
+      $('pMonth').value = (r.prices.month / 100).toString();
+      $('pYear').value = (r.prices.year / 100).toString();
+    });
+  }
+
+  // 授权码行内操作
+  $('licBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var code = b.parentNode.getAttribute('data-code');
+    var l = lics.find(function (x) { return x._id === code; }) || {};
+    var name = (l.shopName || code);
+    var a = b.getAttribute('data-a');
+    if (a === 'copy') return copy(code);
+    if (a === 'renew') return copy(PAGE + '?code=' + encodeURIComponent(code));
+    if (a === 'extend') {
+      return ask({ title: '延期：' + name, text: '加几天？已过期的从今天算起，没过期的接在到期日后面。填负数是扣天数。', input: true, type: 'number', value: '31',
+        check: function (v) { var n = Number(v); return Number.isInteger(n) && n !== 0 && Math.abs(n) <= 3660 ? '' : '请填 1～3660 的整数（扣天数填负数）'; } })
+        .then(function (v) {
+          if (v == null) return;
+          return call('adminExtend', { code: code, days: Number(v) }).then(function (r) {
+            if (!r.ok) return toast(r.error || '操作失败');
+            toast('新的到期日：' + date(r.expiresAt)); loadLics();
+          });
+        });
+    }
+    if (a === 'revoke' || a === 'restore') {
+      var stop = a === 'revoke';
+      return ask({ title: (stop ? '停用：' : '恢复：') + name,
+        text: stop ? '停用后，这家店的顾客将不能线上下单和储值（最多 6 小时内生效）。之后可以恢复。' : '恢复后，这家店按原到期日继续使用。',
+        ok: stop ? '停用' : '恢复', danger: stop })
+        .then(function (ok) {
+          if (!ok) return;
+          return call('adminRevoke', { code: code, restore: !stop }).then(function (r) {
+            if (!r.ok) return toast(r.error || '操作失败');
+            toast(stop ? '已停用' : '已恢复'); loadLics();
+          });
+        });
+    }
+    if (a === 'rebind') {
+      return ask({ title: '换绑 AppID：' + name, text: '买家换了小程序时使用。改完后旧小程序会在 6 小时内失效。', input: true, value: l.appid || '', placeholder: 'wx 开头，18 位',
+        check: function (v) { return /^wx[0-9a-f]{16}$/.test(v) ? '' : 'AppID 格式不对：wx 开头，后面 16 位数字或小写字母'; } })
+        .then(function (v) {
+          if (v == null || v === l.appid) return;
+          return call('adminRebind', { code: code, appid: v }).then(function (r) {
+            if (!r.ok) return toast(r.error || '操作失败');
+            toast('已换绑'); loadLics();
+          });
+        });
+    }
+  });
+
+  $('q').addEventListener('input', renderLics);
+  $('chips').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    filter = b.getAttribute('data-f');
+    [].forEach.call($('chips').children, function (x) { x.classList.toggle('on', x === b); });
+    renderLics();
+  });
+
+  var loaded = {};
+  function showTab(t) {
+    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x.getAttribute('data-t') === t); });
+    ['lic', 'ord', 'new', 'price'].forEach(function (n) { $('t-' + n).hidden = n !== t; });
+    if (t === 'ord' && !loaded.ord) { loaded.ord = 1; loadOrders(); }
+    if (t === 'price' && !loaded.price) { loaded.price = 1; loadPrices(); }
+  }
+  $('tabs').addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (b) showTab(b.getAttribute('data-t')); });
+
+  $('nPlan').onchange = function () {
+    var v = $('nPlan').value;
+    if (v === 'month') $('nDays').value = 31;
+    if (v === 'year') $('nDays').value = 366;
+  };
+  $('nBtn').onclick = function () {
+    var appid = $('nAppid').value.trim(), days = Number($('nDays').value);
+    $('nErr').textContent = ''; $('nOut').hidden = true;
+    if (!/^wx[0-9a-f]{16}$/.test(appid)) { $('nErr').textContent = 'AppID 格式不对：wx 开头，后面 16 位数字或小写字母'; return; }
+    if (!(Number.isInteger(days) && days > 0 && days <= 3660)) { $('nErr').textContent = '天数请填 1～3660'; return; }
+    $('nBtn').disabled = true;
+    call('adminCreate', { appid: appid, days: days, shopName: $('nShop').value.trim(), contact: $('nContact').value.trim(), plan: $('nPlan').value === 'year' ? 'year' : 'month' })
+      .then(function (r) {
+        $('nBtn').disabled = false;
+        if (!r.ok) { $('nErr').textContent = r.error === '这个 AppID 已有授权码，用 adminExtend 续期' ? '这个 AppID 已经有授权码了，请到「授权码」里给它延期' : (r.error || '生成失败'); return; }
+        $('nCode').textContent = r.code; $('nOut').hidden = false; loadLics();
+      });
+  };
+  $('nCopy').onclick = function () { copy($('nCode').textContent); };
+
+  $('pBtn').onclick = function () {
+    var m = Math.round(Number($('pMonth').value) * 100), y = Math.round(Number($('pYear').value) * 100);
+    $('pErr').textContent = '';
+    if (!(m > 0 && y > 0)) { $('pErr').textContent = '价格必须大于 0'; return; }
+    ask({ title: '保存价格', text: '月付 ' + yuan(m) + '，年付 ' + yuan(y) + '。立即生效。', ok: '保存' }).then(function (ok) {
+      if (!ok) return;
+      call('adminPrices', { month: m, year: y }).then(function (r) {
+        if (!r.ok) { $('pErr').textContent = r.error || '保存失败'; return; }
+        toast('价格已保存');
+      });
+    });
+  };
+
+  function enter() {
+    $('login').hidden = true; $('main').hidden = false;
+    loaded = {}; showTab('lic'); loadLics();
+  }
+  function logout() {
+    key = ''; localStorage.removeItem('licAdminKey');
+    $('main').hidden = true; $('login').hidden = false; $('keyIn').value = ''; $('keyIn').focus();
+  }
+  $('keyBtn').onclick = function () {
+    var k = $('keyIn').value.trim();
+    $('keyErr').textContent = '';
+    if (!k) { $('keyErr').textContent = '请输入管理口令'; return; }
+    key = k; $('keyBtn').disabled = true;
+    call('adminList').then(function (r) {
+      $('keyBtn').disabled = false;
+      if (!r.ok) { if (r.error !== '管理口令不对') $('keyErr').textContent = r.error || '登录失败'; key = ''; return; }
+      localStorage.setItem('licAdminKey', key); enter();
+    });
+  };
+  $('keyIn').onkeydown = function (ev) { if (ev.key === 'Enter') $('keyBtn').click(); };
+  $('logout').onclick = logout;
+  $('refresh').onclick = function () { loadLics(); if (loaded.ord) loadOrders(); toast('已刷新'); };
+
+  if (key) enter(); else logout();
+})();
+</script>
+</body>
+</html>
